@@ -51,8 +51,12 @@ def units_per_transaction(total_units_sold, total_transactions):
 
 
 def goal_achievement(net_sales, sales_goal):
+    if sales_goal is None:
+        return None
+
     if sales_goal <= 0 or net_sales < 0:
         return None
+
     return (net_sales / sales_goal) * 100
 
 def hourly_sales_tracking(transactions):
@@ -154,7 +158,12 @@ def display_store_dashboard(transactions, customer_traffic, sales_goal):
     print("\nHourly Sales")
     print("-" * 50)
     print(f"Total Units Sold: {total_units}")
-    print(f"Store Sales Goal: ${sales_goal:.2f}")
+
+    #store sales goal print
+    if sales_goal is None:
+        print("Store Sales Goal: Not Assigned")
+    else:
+        print(f"Store Sales Goal: ${sales_goal:.2f}")
     display_hourly_sales(transactions)
 
 # sales and transaction
@@ -314,7 +323,7 @@ def generate_transaction_id(transactions):
 
 # Complete transaction checkout
 
-def checkout(cart, transactions, tax_rate):
+def checkout(cart, transactions, tax_rate, employees):
     if len(cart) == 0:
         print("Cannot checkout with an empty cart!")
         return False
@@ -324,10 +333,15 @@ def checkout(cart, transactions, tax_rate):
     subtotal = calculate_subtotal(cart)
     total_items = calculate_cart_quantity(cart)
 
-    employee_id = input("Enter employee ID: ").strip()
+    if len(employees) == 0:
+        print("No employees registered!")
+        print("Please register an employee before checkout.")
+        return False
 
-    if employee_id == "":
-        print("Employee ID cannot be empty!")
+    employee_id = input("Enter employee ID: ").strip().upper()
+
+    if employee_id not in employees:
+        print("Employee ID not found!")
         return False
 
     try:
@@ -375,7 +389,7 @@ def checkout(cart, transactions, tax_rate):
     transaction = {
         "transaction_id": generate_transaction_id(transactions),
         "employee_id": employee_id,
-        "date": current_datetime.strftime("%m-%d-%y"),
+        "date": current_datetime.strftime("%m-%d-%Y"),
         "time": current_datetime.strftime("%H:%M"),
         "products": [product.copy() for product in cart],
         "total_items": total_items,
@@ -481,7 +495,7 @@ def search_transaction_receipt(transactions):
     print("Transaction not found!")
 
 
-def create_transaction(transactions, tax_rate):
+def create_transaction(transactions, tax_rate, employees):
     cart = []
 
     while True:
@@ -499,7 +513,7 @@ def create_transaction(transactions, tax_rate):
             display_cart(cart)
 
         elif choice == "4":
-            completed = checkout(cart, transactions, tax_rate)
+            completed = checkout(cart, transactions, tax_rate, employees)
 
             if completed:
                 break
@@ -511,14 +525,14 @@ def create_transaction(transactions, tax_rate):
         else:
             print("Invalid choice! Please try again.")
 
-def manage_sales_transactions(transactions, tax_rate):
+def manage_sales_transactions(transactions, tax_rate, employees):
     while True:
         display_sales_menu()
 
         choice = input("Enter your choice: ").strip()
 
         if choice == "1":
-            create_transaction(transactions, tax_rate)
+            create_transaction(transactions, tax_rate, employees)
 
         elif choice == "2":
             display_transaction_history(transactions)
@@ -604,10 +618,7 @@ def calculate_hourly_transactions(transactions, date, hour):
     hourly_transaction_count = 0
 
     for transaction in transactions:
-        if (
-            transaction["date"] == date
-            and transaction["time"][0:2] == hour
-        ):
+        if (transaction["date"] == date and transaction["time"][0:2] == hour):
             hourly_transaction_count += 1
 
     return hourly_transaction_count
@@ -615,13 +626,9 @@ def calculate_hourly_transactions(transactions, date, hour):
 
 # Calculate hourly conversion
 def calculate_hourly_conversion(transactions, customer_traffic, date, hour):
-    hourly_traffic = calculate_hourly_traffic(
-        customer_traffic, date, hour
-    )
+    hourly_traffic = calculate_hourly_traffic(customer_traffic, date, hour)
 
-    hourly_transactions = calculate_hourly_transactions(
-        transactions, date, hour
-    )
+    hourly_transactions = calculate_hourly_transactions(transactions, date, hour)
 
     if hourly_traffic is None:
         return None
@@ -635,9 +642,7 @@ def calculate_hourly_conversion(transactions, customer_traffic, date, hour):
 # Get a valid date from the user
 def get_valid_date():
     while True:
-        date = input(
-            "Enter date (MM-DD-YYYY) or press Enter for today: "
-        ).strip()
+        date = input("Enter date (MM-DD-YYYY) or press Enter for today: ").strip()
 
         if date == "":
             return datetime.now().strftime("%m-%d-%Y")
@@ -680,9 +685,7 @@ def update_customer_traffic(customer_traffic, transactions):
         print("Customer traffic cannot be negative!")
         return
 
-    hourly_transactions = calculate_hourly_transactions(
-        transactions, date, hour
-    )
+    hourly_transactions = calculate_hourly_transactions(transactions, date, hour)
 
     if traffic < hourly_transactions:
         print("Traffic cannot be less than transaction count!")
@@ -696,9 +699,7 @@ def update_customer_traffic(customer_traffic, transactions):
 
         print(f"Existing traffic: {old_traffic}")
 
-        confirmation = input(
-            "Replace existing traffic? (Y/N): "
-        ).strip().lower()
+        confirmation = input("Replace existing traffic? (Y/N): ").strip().lower()
 
         if confirmation != "y":
             print("Update cancelled.")
@@ -727,16 +728,12 @@ def generate_demo_traffic(customer_traffic, transactions):
         if hour_string in customer_traffic[date]:
             continue
 
-        hourly_transactions = calculate_hourly_transactions(
-            transactions, date, hour_string
-        )
+        hourly_transactions = calculate_hourly_transactions(transactions, date, hour_string)
 
         minimum_traffic = max(15, hourly_transactions)
         maximum_traffic = max(80, minimum_traffic)
 
-        traffic = random.randint(
-            minimum_traffic, maximum_traffic
-        )
+        traffic = random.randint(minimum_traffic, maximum_traffic)
 
         customer_traffic[date][hour_string] = traffic
         generated_hours += 1
@@ -751,9 +748,7 @@ def generate_demo_traffic(customer_traffic, transactions):
 def display_daily_traffic(customer_traffic):
     date = get_valid_date()
 
-    total_traffic = calculate_daily_traffic(
-        customer_traffic, date
-    )
+    total_traffic = calculate_daily_traffic(customer_traffic, date)
 
     if total_traffic is None:
         print("No customer traffic data available for this date.")
@@ -778,17 +773,11 @@ def display_daily_traffic(customer_traffic):
 def display_daily_conversion(transactions, customer_traffic):
     date = get_valid_date()
 
-    daily_traffic = calculate_daily_traffic(
-        customer_traffic, date
-    )
+    daily_traffic = calculate_daily_traffic(customer_traffic, date)
 
-    daily_transactions = calculate_daily_transactions(
-        transactions, date
-    )
+    daily_transactions = calculate_daily_transactions(transactions, date)
 
-    conversion = calculate_daily_conversion(
-        transactions, customer_traffic, date
-    )
+    conversion = calculate_daily_conversion(transactions, customer_traffic, date)
 
     print("\n" + "=" * 50)
     print("DAILY CONVERSION REPORT".center(50))
@@ -845,17 +834,11 @@ def display_hourly_conversion(transactions, customer_traffic):
     print("-" * 65)
 
     for hour in sorted(hours):
-        traffic = calculate_hourly_traffic(
-            customer_traffic, date, hour
-        )
+        traffic = calculate_hourly_traffic(customer_traffic, date, hour)
 
-        transaction_count = calculate_hourly_transactions(
-            transactions, date, hour
-        )
+        transaction_count = calculate_hourly_transactions(transactions, date, hour)
 
-        conversion = calculate_hourly_conversion(
-            transactions, customer_traffic, date, hour
-        )
+        conversion = calculate_hourly_conversion(transactions, customer_traffic, date, hour)
 
         if traffic is None:
             traffic_display = "N/A"
@@ -905,16 +888,602 @@ def manage_customer_traffic(transactions, customer_traffic):
         else:
             print("Invalid choice! Please try again.")
 
+
+# Option 4 Employee Performance
+
+def display_employee_menu():
+    print("\n" + "=" * 60)
+    print("EMPLOYEE PERFORMANCE".center(60))
+    print("=" * 60)
+
+    print("1. Register Employee")
+    print("2. View All Employees")
+    print("3. Set Employee Sales Goal")
+    print("4. View All Employee Performance")
+    print("5. Employee Sales Leaderboard")
+    print("6. Return to Main Menu")
+
+    print("-" * 60)
+
+# Register a new employee
+def register_employee(employees):
+    employee_id = input("Enter employee ID: ").strip().upper()
+    employee_name = input("Enter employee name: ").strip()
+
+    if employee_id == "" or employee_name == "":
+        print("Employee ID and name cannot be empty!")
+        return
+
+    if employee_id in employees:
+        print("Employee ID already exists!")
+        return
+
+    employees[employee_id] = {
+        "name": employee_name,
+        "sales_goals": {}
+    }
+
+    print("\nEmployee registered successfully!")
+    print(f"Employee ID: {employee_id}")
+    print(f"Employee Name: {employee_name}")
+
+# Display all registered employees
+def display_all_employees(employees):
+    if len(employees) == 0:
+        print("No employees registered!")
+        return
+
+    print("\n" + "=" * 50)
+    print("REGISTERED EMPLOYEES".center(50))
+    print("=" * 50)
+
+    print(f"{'Employee ID':<20}{'Employee Name':<30}")
+    print("-" * 50)
+
+    for employee_id, employee in sorted(employees.items()):
+        print(
+            f"{employee_id:<20}"
+            f"{employee['name']:<30}"
+        )
+
+    print("-" * 50)
+    print(f"Total employees: {len(employees)}")
+
+# Set or update an employee's daily sales goal
+def set_employee_sales_goal(employees):
+    if len(employees) == 0:
+        print("No employees registered!")
+        return
+
+    display_all_employees(employees)
+
+    employee_id = input("Enter employee ID: ").strip().upper()
+
+    if employee_id not in employees:
+        print("Employee not found!")
+        return
+
+    date = get_valid_date()
+
+    try:
+        sales_goal = float(input("Enter employee sales goal: $"))
+
+    except ValueError:
+        print("Please enter a valid number!")
+        return
+
+    if not math.isfinite(sales_goal) or sales_goal <= 0:
+        print("Sales goal must be greater than zero!")
+        return
+
+    if date in employees[employee_id]["sales_goals"]:
+        old_goal = employees[employee_id]["sales_goals"][date]
+
+        print(f"Existing sales goal: ${old_goal:.2f}")
+
+        confirmation = input("Replace existing goal? (Y/N): ").strip().lower()
+
+        if confirmation != "y":
+            print("Goal update cancelled.")
+            return
+
+    employees[employee_id]["sales_goals"][date] = round(
+        sales_goal, 2
+    )
+
+    print("\nEmployee sales goal updated successfully!")
+    print(f"Employee: {employees[employee_id]['name']}")
+    print(f"Date: {date}")
+    print(f"Sales goal: ${sales_goal:.2f}")
+
+# Get transactions for a specific employee and date
+def get_employee_transactions(transactions, employee_id, date):
+    employee_transactions = []
+
+    for transaction in transactions:
+        if (transaction["employee_id"].strip().upper() == employee_id and transaction["date"] == date):
+            employee_transactions.append(transaction)
+
+    return employee_transactions
+
+
+# Calculate employee performance
+def calculate_employee_performance(transactions, employees, employee_id, date):
+    if employee_id not in employees:
+        return None
+
+    employee = employees[employee_id]
+
+    employee_transactions = get_employee_transactions(transactions, employee_id, date)
+
+    total_sales = calculate_total_net_sales(employee_transactions)
+
+    total_transactions = len(employee_transactions)
+
+    total_units = calculate_total_units_sold(employee_transactions)
+
+    atv = average_transaction_value(total_sales, total_transactions)
+
+    upt = units_per_transaction(total_units, total_transactions)
+
+    sales_goal = employee["sales_goals"].get(date)
+
+    if sales_goal is None:
+        achievement = None
+    else:
+        achievement = goal_achievement(total_sales, sales_goal)
+
+    performance = {
+        "employee_id": employee_id,
+        "name": employee["name"],
+        "total_sales": total_sales,
+        "total_transactions": total_transactions,
+        "total_units": total_units,
+        "atv": atv,
+        "upt": upt,
+        "sales_goal": sales_goal,
+        "goal_achievement": achievement
+    }
+
+    return performance
+
+# Calculate performance for all registered employees
+def calculate_all_employee_performance(transactions, employees, date):
+    all_performance = []
+
+    for employee_id in employees:
+        performance = calculate_employee_performance(transactions, employees, employee_id, date)
+
+        all_performance.append(performance)
+
+    return all_performance
+# Display performance for all employees
+def display_all_employee_performance(transactions, employees):
+    if len(employees) == 0:
+        print("No employees registered!")
+        return
+
+    date = get_valid_date()
+
+    all_performance = calculate_all_employee_performance(transactions, employees, date)
+
+    print("\n" + "=" * 115)
+    print("EMPLOYEE PERFORMANCE REPORT".center(115))
+    print("=" * 115)
+
+    print(f"Date: {date}")
+    print("-" * 115)
+
+    print(
+        f"{'ID':<12}"
+        f"{'Name':<18}"
+        f"{'Sales':>13}"
+        f"{'Trans.':>8}"
+        f"{'Units':>8}"
+        f"{'ATV':>12}"
+        f"{'UPT':>8}"
+        f"{'Goal':>16}"
+        f"{'Achieved':>20}"
+    )
+
+    print("-" * 115)
+
+    for performance in all_performance:
+        sales_goal = performance["sales_goal"]
+        achievement = performance["goal_achievement"]
+        atv = performance["atv"]
+        upt = performance["upt"]
+
+        if sales_goal is None:
+            goal_display = "N/A"
+        else:
+            goal_display = f"${sales_goal:.2f}"
+
+        if achievement is None:
+            achievement_display = "N/A"
+        else:
+            achievement_display = f"{achievement:.2f}%"
+
+        if atv is None:
+            atv_display = "N/A"
+        else:
+            atv_display = f"${atv:.2f}"
+
+        if upt is None:
+            upt_display = "N/A"
+        else:
+            upt_display = f"{upt:.2f}"
+
+        sales_display = f"${performance['total_sales']:.2f}"
+
+        print(
+            f"{performance['employee_id'][:12]:<12}"
+            f"{performance['name'][:18]:<18}"
+            f"{sales_display:>13}"
+            f"{performance['total_transactions']:>8}"
+            f"{performance['total_units']:>8}"
+            f"{atv_display:>12}"
+            f"{upt_display:>8}"
+            f"{goal_display:>16}"
+            f"{achievement_display:>20}"
+        )
+
+    print("-" * 115)
+
+    total_employee_sales = 0
+
+    for performance in all_performance:
+        total_employee_sales += performance["total_sales"]
+
+    print(f"Total registered employees: {len(employees)}")
+    print(f"Total employee sales: ${total_employee_sales:.2f}")
+
+    print("=" * 115)
+
+# Calculate employee sales leaderboard
+def calculate_employee_leaderboard(transactions, employees, date):
+    all_performance = calculate_all_employee_performance(transactions, employees, date)
+
+    leaderboard = sorted(all_performance,key=lambda employee: employee["total_sales"],reverse=True)
+
+    return leaderboard
+
+
+# Display employee sales leaderboard
+def display_employee_leaderboard(transactions, employees):
+    if len(employees) == 0:
+        print("No employees registered!")
+        return
+
+    date = get_valid_date()
+
+    leaderboard = calculate_employee_leaderboard(transactions, employees, date)
+
+    print("\n" + "=" * 75)
+    print("EMPLOYEE SALES LEADERBOARD".center(75))
+    print("=" * 75)
+
+    print(f"Date: {date}")
+    print("-" * 75)
+
+    print(
+        f"{'Rank':<8}"
+        f"{'ID':<15}"
+        f"{'Employee':<22}"
+        f"{'Sales':>15}"
+        f"{'Transactions':>15}"
+    )
+
+    print("-" * 75)
+
+    for rank, employee in enumerate(leaderboard, start=1):
+        sales_display = f"${employee['total_sales']:.2f}"
+
+        print(
+            f"{rank:<8}"
+            f"{employee['employee_id'][:15]:<15}"
+            f"{employee['name'][:22]:<22}"
+            f"{sales_display:>15}"
+            f"{employee['total_transactions']:>15}"
+        )
+
+    print("=" * 75)
+
+# Manage employee performance menu
+def manage_employee_performance(transactions, employees):
+    while True:
+        display_employee_menu()
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            register_employee(employees)
+
+        elif choice == "2":
+            display_all_employees(employees)
+
+        elif choice == "3":
+            set_employee_sales_goal(employees)
+
+        elif choice == "4":
+            display_all_employee_performance(
+                transactions, employees
+            )
+
+        elif choice == "5":
+            display_employee_leaderboard(
+                transactions, employees
+            )
+
+        elif choice == "6":
+            break
+
+        else:
+            print("Invalid choice! Please try again.")
+
+# option 5 Store sales goal
+
+
+# Option 5: Store Sales Goals
+
+def display_store_sales_goal_menu():
+    print("\n" + "=" * 60)
+    print("STORE SALES GOALS".center(60))
+    print("=" * 60)
+
+    print("1. Set Daily Store Sales Goal")
+    print("2. View Daily Store Sales Goal")
+    print("3. View Goal Achievement")
+    print("4. View Remaining Sales to Goal")
+    print("5. View Sales Goal History")
+    print("0. Return to Main Menu")
+
+    print("-" * 60)
+
+
+# Set or update a daily store sales goal
+def set_store_sales_goal(store_sales_goals):
+    date = get_valid_date()
+
+    try:
+        sales_goal = float(input("Enter store sales goal: $"))
+
+    except ValueError:
+        print("Please enter a valid number!")
+        return
+
+    if not math.isfinite(sales_goal) or round(sales_goal, 2) <= 0:
+        print("Sales goal must be greater than zero!")
+        return
+
+    if date in store_sales_goals:
+        old_goal = store_sales_goals[date]
+
+        print(f"Existing sales goal: ${old_goal:.2f}")
+
+        confirmation = input("Replace existing goal? (Y/N): ").strip().lower()
+
+        if confirmation != "y":
+            print("Goal update cancelled.")
+            return
+
+    store_sales_goals[date] = round(sales_goal, 2)
+
+    print("\nStore sales goal updated successfully!")
+    print(f"Date: {date}")
+    print(f"Store sales goal: ${sales_goal:.2f}")
+
+
+# Retrieve the store sales goal for a specific date
+def get_store_sales_goal(store_sales_goals, date):
+    return store_sales_goals.get(date)
+
+# Display the daily store sales goal
+def display_daily_store_sales_goal(store_sales_goals):
+    date = get_valid_date()
+
+    sales_goal = get_store_sales_goal(store_sales_goals, date)
+
+    if sales_goal is None:
+        print("No sales goal assigned for this date!")
+        return
+
+    print("\n" + "=" * 50)
+    print("DAILY STORE SALES GOAL".center(50))
+    print("=" * 50)
+
+    print(f"Date: {date}")
+    print(f"Store sales goal: ${sales_goal:.2f}")
+
+    print("=" * 50)
+
+# Calculate total net sales for a specific date
+def calculate_daily_net_sales(transactions, date):
+    daily_transactions = []
+
+    for transaction in transactions:
+        if transaction["date"] == date:
+            daily_transactions.append(transaction)
+
+    return calculate_total_net_sales(daily_transactions)
+
+# Calculate daily store goal achievement
+def calculate_store_goal_achievement(
+    transactions, store_sales_goals, date):
+    sales_goal = get_store_sales_goal(store_sales_goals, date)
+
+    if sales_goal is None:
+        return None
+
+    net_sales = calculate_daily_net_sales(transactions, date)
+
+    return goal_achievement(net_sales, sales_goal)
+
+# Display daily store goal achievement
+def display_store_goal_achievement(transactions, store_sales_goals):
+    date = get_valid_date()
+
+    sales_goal = get_store_sales_goal(store_sales_goals, date)
+
+    if sales_goal is None:
+        print("No sales goal assigned for this date!")
+        return
+
+    net_sales = calculate_daily_net_sales(transactions, date)
+
+    achievement = calculate_store_goal_achievement(transactions, store_sales_goals, date)
+
+    print("\n" + "=" * 60)
+    print("STORE GOAL ACHIEVEMENT".center(60))
+    print("=" * 60)
+
+    print(f"Date: {date}")
+    print(f"Store sales goal: ${sales_goal:.2f}")
+    print(f"Total net sales: ${net_sales:.2f}")
+    print(f"Goal achievement: {achievement:.2f}%")
+
+    if achievement >= 100:
+        print("Status: Sales goal achieved!")
+
+    else:
+        print("Status: Sales goal not achieved yet.")
+
+    print("=" * 60)
+# Calculate remaining sales needed to achieve the goal
+def calculate_remaining_store_sales(
+    transactions, store_sales_goals, date):
+    sales_goal = get_store_sales_goal(store_sales_goals, date)
+
+    if sales_goal is None:
+        return None
+
+    net_sales = calculate_daily_net_sales(transactions, date)
+
+    remaining_sales = max(0, sales_goal - net_sales)
+
+    return round(remaining_sales, 2)
+
+
+# Display remaining sales needed
+def display_remaining_store_sales(transactions, store_sales_goals):
+    date = get_valid_date()
+
+    sales_goal = get_store_sales_goal(store_sales_goals, date)
+
+    if sales_goal is None:
+        print("No sales goal assigned for this date!")
+        return
+
+    net_sales = calculate_daily_net_sales(transactions, date)
+
+    remaining_sales = calculate_remaining_store_sales(transactions, store_sales_goals, date)
+
+    print("\n" + "=" * 60)
+    print("REMAINING SALES TO GOAL".center(60))
+    print("=" * 60)
+
+    print(f"Date: {date}")
+    print(f"Store sales goal: ${sales_goal:.2f}")
+    print(f"Total net sales: ${net_sales:.2f}")
+    print(f"Remaining sales: ${remaining_sales:.2f}")
+
+    if remaining_sales == 0:
+        exceeded_amount = net_sales - sales_goal
+
+        print("Sales goal achieved!")
+        print(f"Amount above goal: ${exceeded_amount:.2f}")
+
+    print("=" * 60)
+
+# Display store sales goal history
+def display_store_sales_goal_history(transactions, store_sales_goals):
+    if len(store_sales_goals) == 0:
+        print("No store sales goals assigned!")
+        return
+
+    print("\n" + "=" * 80)
+    print("STORE SALES GOAL HISTORY".center(80))
+    print("=" * 80)
+
+    print(
+        f"{'Date':<15}"
+        f"{'Sales Goal':>15}"
+        f"{'Net Sales':>15}"
+        f"{'Achievement':>15}"
+        f"{'Status':>20}"
+    )
+
+    print("-" * 80)
+
+    sorted_dates = sorted(store_sales_goals, key=lambda date: datetime.strptime(date, "%m-%d-%Y"),reverse=True)
+
+    for date in sorted_dates:
+        sales_goal = store_sales_goals[date]
+
+        net_sales = calculate_daily_net_sales(transactions, date)
+
+        achievement = goal_achievement(net_sales, sales_goal)
+
+        if achievement >= 100:
+            status = "Achieved"
+        else:
+            status = "Not Achieved"
+
+        goal_display = f"${sales_goal:.2f}"
+        sales_display = f"${net_sales:.2f}"
+        achievement_display = f"{achievement:.2f}%"
+
+        print(
+            f"{date:<15}"
+            f"{goal_display:>15}"
+            f"{sales_display:>15}"
+            f"{achievement_display:>15}"
+            f"{status:>20}"
+        )
+
+    print("-" * 80)
+    print(f"Total assigned goals: {len(store_sales_goals)}")
+    print("=" * 80)
+
+
+# Manage store sales goals menu
+def manage_store_sales_goals(transactions, store_sales_goals):
+    while True:
+        display_store_sales_goal_menu()
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            set_store_sales_goal(store_sales_goals)
+
+        elif choice == "2":
+            display_daily_store_sales_goal(store_sales_goals)
+
+        elif choice == "3":
+            display_store_goal_achievement(transactions, store_sales_goals)
+
+        elif choice == "4":
+            display_remaining_store_sales(transactions, store_sales_goals)
+
+        elif choice == "5":
+            display_store_sales_goal_history(transactions, store_sales_goals)
+
+        elif choice == "0":
+            break
+
+        else:
+            print("Invalid choice! Please try again.")
+
 if __name__ == "__main__":
     print("=" * 50)
     print("RETAIL MANAGEMENT SYSTEM".center(50))
     print("=" * 50)
     print("Welcome to Retail Management!")
 
-
     transactions = []
     customer_traffic = {}
-    sales_goal = 1000
+    employees = {}
+    store_sales_goals = {}
     tax_rate = 0.10
 
 
@@ -925,7 +1494,7 @@ if __name__ == "__main__":
         choice = input("Enter your choice: ").strip()
 
         if choice == "1":
-            today = datetime.now().strftime("%m-%d-%y")
+            today = datetime.now().strftime("%m-%d-%Y")
 
             todays_transactions = []
 
@@ -935,19 +1504,22 @@ if __name__ == "__main__":
 
             todays_traffic = calculate_daily_traffic(customer_traffic, today)
 
-            display_store_dashboard(todays_transactions, todays_traffic, sales_goal)
+            todays_sales_goal = get_store_sales_goal(store_sales_goals, today)
+
+            display_store_dashboard(todays_transactions, todays_traffic, todays_sales_goal)
 
         elif choice == "2":
-            manage_sales_transactions(transactions, tax_rate)
+            manage_sales_transactions(transactions, tax_rate, employees)
 
         elif choice == "3":
             manage_customer_traffic(transactions, customer_traffic)
 
-
         elif choice == "4":
-            pass
+            manage_employee_performance(transactions, employees)
+
         elif choice == "5":
-            pass
+            manage_store_sales_goals(transactions, store_sales_goals)
+
         elif choice == "6":
             pass
         elif choice == "7":
