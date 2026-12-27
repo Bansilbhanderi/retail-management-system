@@ -1780,6 +1780,389 @@ def manage_reports(transactions, customer_traffic):
         else:
             print("Invalid choice! Please try again.")
 
+# option 7 AI assistnat
+
+def display_ai_assistant_menu():
+    print("\n" + "=" * 60)
+    print("AI BUSINESS ASSISTANT".center(60))
+    print("=" * 60)
+
+    print("1. Daily Business Insights")
+    print("2. Sales Performance Analysis")
+    print("3. Employee Performance Insights")
+    print("4. Sales Goal Recommendations")
+    print("5. Ask a Business Question")
+    print("0. Return to Main Menu")
+
+    print("-" * 60)
+
+# Generate daily business insights
+def daily_business_insights(
+    transactions, customer_traffic, store_sales_goals
+):
+    date = get_valid_date()
+
+    report = calculate_daily_sales_report(
+        transactions, customer_traffic, date
+    )
+
+    sales_goal = get_store_sales_goal(
+        store_sales_goals, date
+    )
+
+    print("\n" + "=" * 60)
+    print("DAILY BUSINESS INSIGHTS".center(60))
+    print("=" * 60)
+
+    print(f"Date: {date}")
+    print(f"Total Sales: ${report['total_sales']:.2f}")
+    print(f"Transactions: {report['total_transactions']}")
+
+    print("-" * 60)
+    print("BUSINESS ANALYSIS")
+
+    if report["total_transactions"] == 0:
+        print("No sales transactions recorded today.")
+        print("Recommendation: Focus on generating sales.")
+
+    if report["customer_traffic"] is None:
+        print("Customer traffic data is unavailable.")
+
+    elif report["customer_traffic"] == 0:
+        print("No customer traffic recorded.")
+
+    elif report["conversion"] is not None:
+        print(f"Conversion Rate: {report['conversion']:.2f}%")
+
+        if report["conversion"] < 10:
+            print("Recommendation: Focus on improving conversion.")
+        else:
+            print("Store conversion performance looks positive.")
+
+    if report["atv"] is not None and report["total_transactions"] > 0:
+        print(f"Average Transaction Value: ${report['atv']:.2f}")
+
+    if sales_goal is None:
+        print("Store sales goal has not been assigned.")
+
+    else:
+        achievement = goal_achievement(
+            report["total_sales"], sales_goal
+        )
+
+        remaining = max(0, sales_goal - report["total_sales"])
+
+        print(f"Sales Goal: ${sales_goal:.2f}")
+        print(f"Goal Achievement: {achievement:.2f}%")
+        print(f"Remaining Sales: ${remaining:.2f}")
+
+        if achievement >= 100:
+            print("Recommendation: Sales goal achieved!")
+
+        else:
+            print("Recommendation: Continue focusing on sales growth.")
+
+    print("=" * 60)
+
+# Analyze sales performance
+def sales_performance_analysis(transactions):
+
+    date = get_valid_date()
+
+    daily_transactions = []
+
+    for transaction in transactions:
+        if transaction["date"] == date:
+            daily_transactions.append(transaction)
+
+    if len(daily_transactions) == 0:
+        print("No sales transactions available for this date.")
+        return
+
+    hourly_sales = {}
+
+    for transaction in daily_transactions:
+        hour = transaction["time"][0:2]
+
+        if hour not in hourly_sales:
+            hourly_sales[hour] = 0
+
+        hourly_sales[hour] += transaction["net_sales"]
+
+    best_hour = max(hourly_sales, key=hourly_sales.get)
+    worst_hour = min(hourly_sales, key=hourly_sales.get)
+
+    total_sales = calculate_total_net_sales(daily_transactions)
+
+    print("\n" + "=" * 60)
+    print("SALES PERFORMANCE ANALYSIS".center(60))
+    print("=" * 60)
+
+    print(f"Date: {date}")
+    print(f"Total Net Sales: ${total_sales:.2f}")
+    print(f"Total Transactions: {len(daily_transactions)}")
+
+    print("-" * 60)
+    print("HOURLY SALES PERFORMANCE")
+
+    for hour, sales in (
+
+            sorted(hourly_sales.items())):
+        print(f"{hour}:00 - ${sales:.2f}")
+
+    print("-" * 60)
+
+    print(f"Best Performing Hour: {best_hour}:00")
+    print(f"Sales: ${hourly_sales[best_hour]:.2f}")
+
+    print(f"Worst Performing Hour: {worst_hour}:00")
+    print(f"Sales: ${hourly_sales[worst_hour]:.2f}")
+
+    print("=" * 60)
+
+# Generate employee performance insights
+def employee_performance_insights(
+    transactions, employees
+):
+
+    if len(employees) == 0:
+        print("No employees registered!")
+        return
+
+    date = get_valid_date()
+
+    leaderboard = calculate_employee_leaderboard(
+        transactions, employees, date
+    )
+
+    print("\n" + "=" * 60)
+    print("EMPLOYEE PERFORMANCE INSIGHTS".center(60))
+    print("=" * 60)
+
+    if len(leaderboard) == 0:
+        print("No employee performance data available.")
+        return
+
+    top_employee = leaderboard[0]
+
+    print(f"Date: {date}")
+    print(f"Total Employees: {len(employees)}")
+
+    print("-" * 60)
+
+    print("TOP PERFORMING EMPLOYEE")
+    print(f"Name: {top_employee['name']}")
+    print(f"Employee ID: {top_employee['employee_id']}")
+    print(f"Total Sales: ${top_employee['total_sales']:.2f}")
+    print(f"Transactions: {top_employee['total_transactions']}")
+
+    print("-" * 60)
+
+    if top_employee["total_sales"] > 0:
+        print("Recommendation: Recognize the top-performing employee.")
+    else:
+        print("No employee sales recorded for this date.")
+
+    print("=" * 60)
+
+# Generate sales goal recommendations
+def sales_goal_recommendations(
+    transactions, store_sales_goals
+):
+
+    date = get_valid_date()
+
+    sales_goal = get_store_sales_goal(
+        store_sales_goals, date
+    )
+
+    if sales_goal is None:
+        print("No sales goal assigned for this date!")
+        print("Please set a store sales goal first.")
+        return
+
+    total_sales = calculate_daily_net_sales(
+        transactions, date
+    )
+
+    achievement = goal_achievement(
+        total_sales, sales_goal
+    )
+
+    remaining = calculate_remaining_store_sales(
+        transactions, store_sales_goals, date
+    )
+
+    print("\n" + "=" * 60)
+    print("SALES GOAL RECOMMENDATIONS".center(60))
+    print("=" * 60)
+
+    print(f"Date: {date}")
+    print(f"Sales Goal: ${sales_goal:.2f}")
+    print(f"Current Sales: ${total_sales:.2f}")
+    print(f"Goal Achievement: {achievement:.2f}%")
+    print(f"Remaining Sales: ${remaining:.2f}")
+
+    print("-" * 60)
+
+    if achievement >= 100:
+        print("Congratulations! Your store achieved its sales goal.")
+        print("Recommendation: Maintain current performance.")
+
+    elif achievement >= 75:
+        print("Your store is close to achieving its goal.")
+        print("Recommendation: Focus on closing more sales.")
+
+    elif achievement >= 40:
+        print("Your store needs additional sales growth.")
+        print("Recommendation: Focus on customer engagement.")
+
+    else:
+        print("Your store is significantly below its sales goal.")
+        print("Recommendation: Focus on improving conversion and ATV.")
+
+    print("=" * 60)
+
+
+# Ask a business question
+
+def ask_business_question(
+    transactions,
+    customer_traffic,
+    employees,
+    store_sales_goals
+):
+
+    print("\n" + "=" * 60)
+    print("ASK YOUR BUSINESS ASSISTANT".center(60))
+    print("=" * 60)
+
+    question = input(
+        "What would you like to know? "
+    ).strip().lower()
+
+    if question == "":
+        print("Please enter a question.")
+        return
+
+    print("\nAnalyzing your question...")
+
+    # Employee-related questions
+    employee_keywords = [
+        "employee", "staff", "worker", "workers",
+        "salesperson", "salespeople", "associate",
+        "team member", "top performer"
+    ]
+
+    # Sales goal-related questions
+    goal_keywords = [
+        "goal", "target", "quota", "remaining sales",
+        "reach my goal", "meet my target"
+    ]
+
+    # Customer traffic and conversion questions
+    traffic_keywords = [
+        "traffic", "conversion", "customer",
+        "customers", "visitors", "foot traffic"
+    ]
+
+    # Hourly sales questions
+    hourly_keywords = [
+        "hour", "hourly", "time", "busiest",
+        "best hour", "slowest hour"
+    ]
+
+    # Identify the question category
+    if any(word in question for word in employee_keywords):
+
+        employee_performance_insights(
+            transactions, employees
+        )
+
+    elif any(word in question for word in goal_keywords):
+
+        sales_goal_recommendations(
+            transactions, store_sales_goals
+        )
+
+    elif any(word in question for word in traffic_keywords):
+
+        daily_business_insights(
+            transactions,
+            customer_traffic,
+            store_sales_goals
+        )
+
+    elif any(word in question for word in hourly_keywords):
+
+        sales_performance_analysis(transactions)
+
+    elif "sales" in question or "performance" in question:
+
+        sales_performance_analysis(transactions)
+
+    else:
+
+        print("\nI could not understand your question.")
+
+        print("\nTry asking questions about:")
+        print("- Sales performance")
+        print("- Employee performance")
+        print("- Sales goals")
+        print("- Customer traffic")
+        print("- Hourly sales")
+
+    print("\nThank you for using the Business Assistant!")
+
+# Manage AI Business Assistant
+def manage_ai_business_assistant(
+    transactions,
+    customer_traffic,
+    employees,
+    store_sales_goals
+):
+
+    while True:
+        display_ai_assistant_menu()
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            daily_business_insights(
+                transactions,
+                customer_traffic,
+                store_sales_goals
+            )
+
+        elif choice == "2":
+            sales_performance_analysis(transactions)
+
+        elif choice == "3":
+            employee_performance_insights(
+                transactions, employees
+            )
+
+        elif choice == "4":
+            sales_goal_recommendations(
+                transactions, store_sales_goals
+            )
+
+        elif choice == "5":
+            ask_business_question(
+                transactions,
+                customer_traffic,
+                employees,
+                store_sales_goals
+            )
+
+        elif choice == "0":
+            break
+
+        else:
+            print("Invalid choice! Please try again.")
+
+
+
 if __name__ == "__main__":
     print("=" * 50)
     print("RETAIL MANAGEMENT SYSTEM".center(50))
@@ -1830,7 +2213,8 @@ if __name__ == "__main__":
             manage_reports(transactions, customer_traffic)
 
         elif choice == "7":
-            pass
+            manage_ai_business_assistant(transactions, customer_traffic, employees, store_sales_goals)
+
         elif choice == "0":
             print("Thank you!")
             break
