@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import datetime, timedelta
 import math
 import random
 
@@ -640,9 +640,11 @@ def calculate_hourly_conversion(transactions, customer_traffic, date, hour):
 
 
 # Get a valid date from the user
-def get_valid_date():
+def get_valid_date(prompt="Enter date"):
     while True:
-        date = input("Enter date (MM-DD-YYYY) or press Enter for today: ").strip()
+        date = input(
+            f"{prompt} (MM-DD-YYYY) or press Enter for today: "
+        ).strip()
 
         if date == "":
             return datetime.now().strftime("%m-%d-%Y")
@@ -1474,6 +1476,310 @@ def manage_store_sales_goals(transactions, store_sales_goals):
         else:
             print("Invalid choice! Please try again.")
 
+
+#option 6 work
+
+def display_reports_menu():
+    print("\n" + "=" * 60)
+    print("REPORTS AND ANALYTICS".center(60))
+    print("=" * 60)
+
+    print("1. Daily Sales Report")
+    print("2. Weekly Sales Report")
+    print("3. Monthly Sales Report")
+    print("4. Custom Date Range Report")
+    print("0. Return to Main Menu")
+
+    print("-" * 60)
+
+# Calculate sales report for a specific date
+def calculate_daily_sales_report(transactions, customer_traffic, date):
+    daily_transactions = []
+
+    for transaction in transactions:
+        if transaction["date"] == date:
+            daily_transactions.append(transaction)
+
+    total_sales = calculate_total_net_sales(daily_transactions)
+
+    total_transactions = len(daily_transactions)
+
+    total_units = calculate_total_units_sold(daily_transactions)
+
+    atv = average_transaction_value(total_sales, total_transactions)
+
+    upt = units_per_transaction(total_units, total_transactions)
+
+    total_traffic = calculate_daily_traffic(customer_traffic, date)
+
+    if total_traffic is None:
+        conversion = None
+    else:
+        conversion = conversion_rate(total_transactions, total_traffic)
+
+    report = {
+        "date": date,
+        "total_sales": total_sales,
+        "total_transactions": total_transactions,
+        "total_units": total_units,
+        "atv": atv,
+        "upt": upt,
+        "customer_traffic": total_traffic,
+        "conversion": conversion
+    }
+
+    return report
+
+# Display daily sales report
+def display_daily_sales_report(transactions, customer_traffic):
+    date = get_valid_date()
+
+    report = calculate_daily_sales_report(transactions, customer_traffic, date)
+
+    print("\n" + "=" * 60)
+    print("DAILY SALES REPORT".center(60))
+    print("=" * 60)
+
+    print(f"Date: {report['date']}")
+    print("-" * 60)
+
+    print(f"Total Net Sales: ${report['total_sales']:.2f}")
+    print(f"Total Transactions: {report['total_transactions']}")
+    print(f"Total Units Sold: {report['total_units']}")
+
+    if report["atv"] is None:
+        print("Average Transaction Value: N/A")
+    else:
+        print(f"Average Transaction Value: ${report['atv']:.2f}")
+
+    if report["upt"] is None:
+        print("Units Per Transaction: N/A")
+    else:
+        print(f"Units Per Transaction: {report['upt']:.2f}")
+
+    if report["customer_traffic"] is None:
+        print("Customer Traffic: N/A")
+    else:
+        print(f"Customer Traffic: {report['customer_traffic']}")
+
+    if report["conversion"] is None:
+        print("Conversion Rate: N/A")
+    else:
+        print(f"Conversion Rate: {report['conversion']:.2f}%")
+
+    print("=" * 60)
+
+# Calculate sales report for a date range
+def calculate_period_sales_report(transactions, customer_traffic, start_date, end_date):
+    period_transactions = []
+
+    for transaction in transactions:
+        transaction_date = datetime.strptime(transaction["date"], "%m-%d-%Y").date()
+
+        if start_date <= transaction_date <= end_date:
+            period_transactions.append(transaction)
+
+    total_sales = calculate_total_net_sales(period_transactions)
+
+    total_transactions = len(period_transactions)
+
+    total_units = calculate_total_units_sold(period_transactions)
+
+    atv = average_transaction_value(total_sales, total_transactions)
+
+    upt = units_per_transaction(total_units, total_transactions)
+
+    # Calculate total customer traffic for the period
+    total_traffic = 0
+    traffic_record_found = False
+
+    current_date = start_date
+
+    while current_date <= end_date:
+        date_string = current_date.strftime("%m-%d-%Y")
+
+        if date_string in customer_traffic:
+            total_traffic += sum(customer_traffic[date_string].values())
+            traffic_record_found = True
+
+        current_date += timedelta(days=1)
+
+    if not traffic_record_found:
+        total_traffic = None
+
+    if total_traffic is None:
+        conversion = None
+    else:
+        conversion = conversion_rate(total_transactions, total_traffic)
+
+    return {
+        "start_date": start_date.strftime("%m-%d-%Y"),
+        "end_date": end_date.strftime("%m-%d-%Y"),
+        "total_sales": total_sales,
+        "total_transactions": total_transactions,
+        "total_units": total_units,
+        "atv": atv,
+        "upt": upt,
+        "customer_traffic": total_traffic,
+        "conversion": conversion
+    }
+
+# Display weekly, monthly, or custom sales report
+def display_period_sales_report(
+    transactions,
+    customer_traffic,
+    start_date,
+    end_date,
+    report_title
+):
+    report = calculate_period_sales_report(
+        transactions,
+        customer_traffic,
+        start_date,
+        end_date
+    )
+
+    print("\n" + "=" * 60)
+    print(report_title.center(60))
+    print("=" * 60)
+
+    print(f"Start Date: {report['start_date']}")
+    print(f"End Date:   {report['end_date']}")
+
+    print("-" * 60)
+
+    print(f"Total Net Sales: ${report['total_sales']:.2f}")
+    print(f"Total Transactions: {report['total_transactions']}")
+    print(f"Total Units Sold: {report['total_units']}")
+
+    if report["atv"] is None:
+        print("Average Transaction Value: N/A")
+    else:
+        print(f"Average Transaction Value: ${report['atv']:.2f}")
+
+    if report["upt"] is None:
+        print("Units Per Transaction: N/A")
+    else:
+        print(f"Units Per Transaction: {report['upt']:.2f}")
+
+    if report["customer_traffic"] is None:
+        print("Customer Traffic: N/A")
+    else:
+        print(f"Customer Traffic: {report['customer_traffic']}")
+
+    if report["conversion"] is None:
+        print("Conversion Rate: N/A")
+    else:
+        print(f"Conversion Rate: {report['conversion']:.2f}%")
+
+    print("=" * 60)
+
+
+# Display weekly sales report
+def display_weekly_sales_report(transactions, customer_traffic):
+    selected_date = get_valid_date()
+
+    selected_date = datetime.strptime(selected_date, "%m-%d-%Y").date()
+
+    # Sunday = 0, Monday = 1, ..., Saturday = 6
+    days_since_sunday = (selected_date.weekday() + 1) % 7
+
+    start_date = selected_date - timedelta(days=days_since_sunday)
+
+    end_date = start_date + timedelta(days=6)
+
+    display_period_sales_report(
+        transactions,
+        customer_traffic,
+        start_date,
+        end_date,
+        "WEEKLY SALES REPORT"
+    )
+
+# Display monthly sales report
+def display_monthly_sales_report(transactions, customer_traffic):
+    selected_date = get_valid_date()
+
+    selected_date = datetime.strptime(selected_date, "%m-%d-%Y").date()
+
+    start_date = selected_date.replace(day=1)
+
+    if selected_date.month == 12:
+        next_month = selected_date.replace(
+            year=selected_date.year + 1,
+            month=1,
+            day=1
+        )
+    else:
+        next_month = selected_date.replace(
+            month=selected_date.month + 1,
+            day=1
+        )
+
+    end_date = next_month - timedelta(days=1)
+
+    display_period_sales_report(
+        transactions,
+        customer_traffic,
+        start_date,
+        end_date,
+        "MONTHLY SALES REPORT"
+    )
+# Display custom date range sales report
+def display_custom_sales_report(transactions, customer_traffic):
+
+    print("\n" + "=" * 60)
+    print("CUSTOM DATE RANGE REPORT".center(60))
+    print("=" * 60)
+
+    start_date = get_valid_date("Enter start date")
+    end_date = get_valid_date("Enter end date")
+
+    start_date = datetime.strptime(
+        start_date, "%m-%d-%Y"
+    ).date()
+
+    end_date = datetime.strptime(
+        end_date, "%m-%d-%Y"
+    ).date()
+
+    if start_date > end_date:
+        print("Start date cannot be after end date!")
+        return
+
+    display_period_sales_report(
+        transactions,
+        customer_traffic,
+        start_date,
+        end_date,
+        "CUSTOM DATE RANGE REPORT"
+    )
+
+# Manage Reports and Analytics
+def manage_reports(transactions, customer_traffic):
+    while True:
+        display_reports_menu()
+
+        choice = input("Enter your choice: ").strip()
+
+        if choice == "1":
+            display_daily_sales_report(transactions, customer_traffic)
+
+        elif choice == "2":
+            display_weekly_sales_report(transactions, customer_traffic)
+
+        elif choice == "3":
+            display_monthly_sales_report(transactions, customer_traffic)
+
+        elif choice == "4":
+            display_custom_sales_report(transactions, customer_traffic)
+
+        elif choice == "0":
+            break
+
+        else:
+            print("Invalid choice! Please try again.")
+
 if __name__ == "__main__":
     print("=" * 50)
     print("RETAIL MANAGEMENT SYSTEM".center(50))
@@ -1521,7 +1827,8 @@ if __name__ == "__main__":
             manage_store_sales_goals(transactions, store_sales_goals)
 
         elif choice == "6":
-            pass
+            manage_reports(transactions, customer_traffic)
+
         elif choice == "7":
             pass
         elif choice == "0":
