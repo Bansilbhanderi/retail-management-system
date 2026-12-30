@@ -1,4 +1,4 @@
-# Python virtual environment
+# Python virtual environments
 .venv/
 venv/
 
@@ -8,13 +8,32 @@ venv/
 # Python cache files
 __pycache__/
 *.pyc
+*.pyo
 
 # Private credentials
 .env
+.env.*
+!.env.example
+
+# Streamlit private credentials
+.streamlit/secrets.toml
 
 # Local databases
 *.db
+*.sqlite
 *.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
 
-# Testing cache
+# Testing cache and coverage
 .pytest_cache/
+.coverage
+htmlcov/
+
+# Log files
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db

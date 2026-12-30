@@ -3,9 +3,15 @@ import requests
 import pandas as pd
 from datetime import date, datetime
 from urllib.parse import quote
+import os
 
 
-BASE_URL = "http://127.0.0.1:3125"
+# Retrieve backend URL from environment variables
+# Use the local FastAPI server as the default
+BASE_URL = os.getenv(
+    "BACKEND_URL",
+    "http://127.0.0.1:3125"
+)
 
 
 # Configure the Streamlit application
