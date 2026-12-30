@@ -2,7 +2,18 @@
 from datetime import datetime, timedelta
 import math
 import random
+from database import (initialize_database,
+                    save_employee,
+                    load_employees,
+                    save_employee_sales_goal,
+                    save_transaction,
+                    load_transactions,
+                    save_customer_traffic,
+                    load_customer_traffic,
+                    save_store_sales_goal,
+                    load_store_sales_goals
 
+)
 def display_menu():
     print("1. Store Dashboard")
     print("2. Sales and Transactions")
@@ -400,6 +411,10 @@ def checkout(cart, transactions, tax_rate, employees):
         "final_amount": final_amount
     }
 
+    if not save_transaction(transaction):
+        print("Failed to save transaction!")
+        return False
+
     transactions.append(transaction)
 
     print("\nTransaction completed successfully!")
@@ -687,65 +702,86 @@ def update_customer_traffic(customer_traffic, transactions):
         print("Customer traffic cannot be negative!")
         return
 
-    hourly_transactions = calculate_hourly_transactions(transactions, date, hour)
+    hourly_transactions = calculate_hourly_transactions(
+        transactions, date, hour
+    )
 
     if traffic < hourly_transactions:
         print("Traffic cannot be less than transaction count!")
         return
 
-    if date not in customer_traffic:
-        customer_traffic[date] = {}
+    if date in customer_traffic and hour in customer_traffic[date]:
 
-    if hour in customer_traffic[date]:
         old_traffic = customer_traffic[date][hour]
 
         print(f"Existing traffic: {old_traffic}")
 
-        confirmation = input("Replace existing traffic? (Y/N): ").strip().lower()
+        confirmation = input(
+            "Replace existing traffic? (Y/N): "
+        ).strip().lower()
 
         if confirmation != "y":
             print("Update cancelled.")
             return
 
-    customer_traffic[date][hour] = traffic
+    if save_customer_traffic(date, hour, traffic):
 
-    print("\nCustomer traffic updated successfully!")
-    print(f"Date: {date}")
-    print(f"Hour: {hour}:00")
-    print(f"Customer traffic: {traffic}")
+        if date not in customer_traffic:
+            customer_traffic[date] = {}
+
+        customer_traffic[date][hour] = traffic
+
+        print("\nCustomer traffic updated successfully!")
+        print(f"Date: {date}")
+        print(f"Hour: {hour}:00")
+        print(f"Customer traffic: {traffic}")
+
+    else:
+        print("Failed to save customer traffic!")
 
 # Generate simulated customer traffic
 def generate_demo_traffic(customer_traffic, transactions):
     date = get_valid_date()
 
-    if date not in customer_traffic:
-        customer_traffic[date] = {}
-
     generated_hours = 0
+    failed_hours = 0
 
     for hour in range(10, 21):
         hour_string = f"{hour:02d}"
 
         # Preserve existing traffic records
-        if hour_string in customer_traffic[date]:
+        if hour_string in customer_traffic.get(date, {}):
             continue
 
-        hourly_transactions = calculate_hourly_transactions(transactions, date, hour_string)
+        hourly_transactions = calculate_hourly_transactions(
+            transactions, date, hour_string
+        )
 
         minimum_traffic = max(15, hourly_transactions)
         maximum_traffic = max(80, minimum_traffic)
 
-        traffic = random.randint(minimum_traffic, maximum_traffic)
+        traffic = random.randint(
+            minimum_traffic, maximum_traffic
+        )
 
-        customer_traffic[date][hour_string] = traffic
-        generated_hours += 1
+        if save_customer_traffic(date, hour_string, traffic):
+
+            if date not in customer_traffic:
+                customer_traffic[date] = {}
+
+            customer_traffic[date][hour_string] = traffic
+
+            generated_hours += 1
+
+        else:
+            failed_hours += 1
 
     print("\nDemo customer traffic generation completed!")
     print(f"Date: {date}")
     print(f"New hourly records: {generated_hours}")
+    print(f"Failed hourly records: {failed_hours}")
     print("Existing traffic records were preserved.")
     print("Note: Generated traffic is simulated data.")
-
 # Display daily customer traffic
 def display_daily_traffic(customer_traffic):
     date = get_valid_date()
@@ -908,6 +944,7 @@ def display_employee_menu():
     print("-" * 60)
 
 # Register a new employee
+
 def register_employee(employees):
     employee_id = input("Enter employee ID: ").strip().upper()
     employee_name = input("Enter employee name: ").strip()
@@ -920,14 +957,18 @@ def register_employee(employees):
         print("Employee ID already exists!")
         return
 
-    employees[employee_id] = {
-        "name": employee_name,
-        "sales_goals": {}
-    }
+    if save_employee(employee_id, employee_name):
+        employees[employee_id] = {
+            "name": employee_name,
+            "sales_goals": {}
+        }
 
-    print("\nEmployee registered successfully!")
-    print(f"Employee ID: {employee_id}")
-    print(f"Employee Name: {employee_name}")
+        print("\nEmployee registered successfully!")
+        print(f"Employee ID: {employee_id}")
+        print(f"Employee Name: {employee_name}")
+
+    else:
+        print("Failed to save employee to database!")
 
 # Display all registered employees
 def display_all_employees(employees):
@@ -974,29 +1015,36 @@ def set_employee_sales_goal(employees):
         print("Please enter a valid number!")
         return
 
-    if not math.isfinite(sales_goal) or sales_goal <= 0:
+    if not math.isfinite(sales_goal) or round(sales_goal, 2) <= 0:
         print("Sales goal must be greater than zero!")
         return
+
+    sales_goal = round(sales_goal, 2)
 
     if date in employees[employee_id]["sales_goals"]:
         old_goal = employees[employee_id]["sales_goals"][date]
 
         print(f"Existing sales goal: ${old_goal:.2f}")
 
-        confirmation = input("Replace existing goal? (Y/N): ").strip().lower()
+        confirmation = input(
+            "Replace existing goal? (Y/N): "
+        ).strip().lower()
 
         if confirmation != "y":
             print("Goal update cancelled.")
             return
 
-    employees[employee_id]["sales_goals"][date] = round(
-        sales_goal, 2
-    )
+    if save_employee_sales_goal(employee_id, date, sales_goal):
 
-    print("\nEmployee sales goal updated successfully!")
-    print(f"Employee: {employees[employee_id]['name']}")
-    print(f"Date: {date}")
-    print(f"Sales goal: ${sales_goal:.2f}")
+        employees[employee_id]["sales_goals"][date] = sales_goal
+
+        print("\nEmployee sales goal updated successfully!")
+        print(f"Employee: {employees[employee_id]['name']}")
+        print(f"Date: {date}")
+        print(f"Sales goal: ${sales_goal:.2f}")
+
+    else:
+        print("Failed to save employee sales goal!")
 
 # Get transactions for a specific employee and date
 def get_employee_transactions(transactions, employee_id, date):
@@ -1258,22 +1306,31 @@ def set_store_sales_goal(store_sales_goals):
         print("Sales goal must be greater than zero!")
         return
 
+    sales_goal = round(sales_goal, 2)
+
     if date in store_sales_goals:
         old_goal = store_sales_goals[date]
 
         print(f"Existing sales goal: ${old_goal:.2f}")
 
-        confirmation = input("Replace existing goal? (Y/N): ").strip().lower()
+        confirmation = input(
+            "Replace existing goal? (Y/N): "
+        ).strip().lower()
 
         if confirmation != "y":
             print("Goal update cancelled.")
             return
 
-    store_sales_goals[date] = round(sales_goal, 2)
+    if save_store_sales_goal(date, sales_goal):
 
-    print("\nStore sales goal updated successfully!")
-    print(f"Date: {date}")
-    print(f"Store sales goal: ${sales_goal:.2f}")
+        store_sales_goals[date] = sales_goal
+
+        print("\nStore sales goal updated successfully!")
+        print(f"Date: {date}")
+        print(f"Store sales goal: ${sales_goal:.2f}")
+
+    else:
+        print("Failed to save store sales goal!")
 
 
 # Retrieve the store sales goal for a specific date
@@ -2169,13 +2226,13 @@ if __name__ == "__main__":
     print("=" * 50)
     print("Welcome to Retail Management!")
 
-    transactions = []
-    customer_traffic = {}
-    employees = {}
-    store_sales_goals = {}
+    initialize_database()
+
+    transactions = load_transactions()
+    customer_traffic = load_customer_traffic()
+    employees = load_employees()
+    store_sales_goals = load_store_sales_goals()
     tax_rate = 0.10
-
-
 
 
     while True:
