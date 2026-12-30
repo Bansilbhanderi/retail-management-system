@@ -4,6 +4,7 @@ import pandas as pd
 from datetime import date, datetime
 from urllib.parse import quote
 import os
+from pathlib import Path
 
 
 # Retrieve backend URL from environment variables
@@ -21,6 +22,34 @@ sl.set_page_config(
     layout="wide",
     initial_sidebar_state="expanded"
 )
+
+# Load custom application styling
+def load_custom_css():
+
+    # Locate the CSS file inside the assets folder
+    css_path = (
+        Path(__file__).resolve().parent
+        / "assets"
+        / "style.css"
+    )
+
+    # Check whether the CSS file exists
+    if css_path.exists():
+
+        # Read the CSS file
+        with open(css_path, "r", encoding="utf-8") as css_file:
+
+            custom_css = css_file.read()
+
+        # Apply the CSS styling to Streamlit
+        sl.markdown(
+            f"<style>{custom_css}</style>",
+            unsafe_allow_html=True
+        )
+
+
+# Apply custom styling to the application
+load_custom_css()
 
 # Initialize shopping cart in Streamlit Session State
 if "cart" not in sl.session_state:

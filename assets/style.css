@@ -1,0 +1,203 @@
+
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1450px;
+}
+
+
+/* Main page headings */
+
+h1 {
+    color: #14243C;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+
+/* Section headings */
+
+h2, h3 {
+    color: #1E293B;
+    font-weight: 600;
+}
+
+
+/* Sidebar background */
+
+[data-testid="stSidebar"] {
+    background-color: #14243C;
+}
+
+
+/* Sidebar text */
+
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] span {
+    color: #F1F5F9;
+}
+
+
+/* Sidebar navigation options */
+
+[data-testid="stSidebar"] [role="radiogroup"] label {
+    padding: 9px 10px;
+    border-radius: 7px;
+    margin-bottom: 3px;
+    transition: background-color 0.15s ease;
+}
+
+
+/* Sidebar navigation hover effect */
+
+[data-testid="stSidebar"] [role="radiogroup"] label:hover {
+    background-color: #243B55;
+}
+
+
+/* Selected navigation option */
+
+[data-testid="stSidebar"] [role="radiogroup"]
+label:has(input:checked) {
+    background-color: #2563EB;
+}
+
+
+/* Dashboard metric cards */
+
+[data-testid="stMetric"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+}
+
+
+/* Metric labels */
+
+[data-testid="stMetricLabel"] {
+    color: #64748B;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+
+/* Metric values */
+
+[data-testid="stMetricValue"] {
+    color: #14243C;
+    font-weight: 700;
+    font-size: 28px;
+}
+
+
+/* Standard buttons */
+
+.stButton button,
+.stDownloadButton button,
+[data-testid="stFormSubmitButton"] button {
+    border-radius: 8px;
+    font-weight: 600;
+    min-height: 42px;
+    transition: background-color 0.15s ease;
+}
+
+
+/* Primary buttons */
+
+button[kind="primary"] {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: 1px solid #2563EB;
+}
+
+
+/* Primary button hover */
+
+button[kind="primary"]:hover:not(:disabled) {
+    background-color: #1D4ED8;
+    border-color: #1D4ED8;
+}
+
+
+/* Text and number input fields */
+
+[data-testid="stTextInput"] input,
+[data-testid="stNumberInput"] input,
+[data-testid="stTextArea"] textarea {
+    border-radius: 7px;
+}
+
+
+/* Forms */
+
+[data-testid="stForm"] {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 20px;
+}
+
+
+/* Data tables */
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+
+/* Alert and notification messages */
+
+[data-testid="stAlert"] {
+    border-radius: 8px;
+}
+
+
+/* Expandable sections */
+
+[data-testid="stExpander"] {
+    background-color: #FFFFFF;
+    border-radius: 8px;
+}
+
+
+/* Horizontal dividers */
+
+hr {
+    border-color: #E2E8F0;
+    margin-top: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+
+/* Smaller screen adjustments */
+
+@media (max-width: 768px) {
+
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    [data-testid="stMetric"] {
+        padding: 12px;
+    }
+
+    [data-testid="stMetricValue"] {
+        font-size: 23px;
+    }
+}
+/* Fix sidebar notification text visibility */
+
+[data-testid="stSidebar"] [data-testid="stAlert"] p,
+[data-testid="stSidebar"] [data-testid="stAlert"] span {
+    color: #14243C !important;
+}
