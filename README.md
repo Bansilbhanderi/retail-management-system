@@ -29,6 +29,23 @@ I wanted to combine my practical retail experience with my computer
 engineering education to develop a software solution that addresses
 real world business challenges.
 
+## Live Demo
+
+Explore the Retail Management System through the deployed web application.
+
+- **Live Application:** [Retail Management System](https://retail-management-system.streamlit.app)
+- **Backend API:** [FastAPI Backend](https://retail-management-system-api.onrender.com)
+- **API Documentation:** [Swagger UI](https://retail-management-system-api.onrender.com/docs)
+
+### Hosting and Demo Limitations
+
+- The application is deployed using free cloud hosting services.
+- The backend may take a minute or longer to start after inactivity.
+- Cloud database records may reset when the backend restarts due to temporary filesystem storage.
+- The local SQLite database provides persistent storage.
+- Please use fictional employee, customer, and transaction data only.
+
+
 ## Key Features
 
 ### 1. Store Dashboard
