@@ -3090,7 +3090,7 @@ try:
     # Send GET request to FastAPI
     response = requests.get(
         BASE_URL,
-        timeout=5
+        timeout=90
     )
 
     # Check whether request was successful
