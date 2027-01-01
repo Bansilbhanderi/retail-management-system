@@ -37,3 +37,8 @@ htmlcov/
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Original SQLite implementation backup
+database_sqlite_backup.py
+
+test_database_sqlite_backup.py

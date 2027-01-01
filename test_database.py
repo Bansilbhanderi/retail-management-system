@@ -1,7 +1,8 @@
-import sqlite3
-from pathlib import Path
+import psycopg
+from psycopg import sql
 
 from database import (
+    get_connection,
     load_employees,
     load_transactions,
     load_customer_traffic,
@@ -10,16 +11,14 @@ from database import (
 
 
 def test_database():
-    database_path = Path("retail_management.db")
 
-    if not database_path.is_file():
-        print("FAILED: Database file does not exist!")
+    # Connect to the PostgreSQL database
+    try:
+        connection = get_connection()
+
+    except (psycopg.Error, KeyError) as error:
+        print(f"FAILED: Database connection: {error}")
         return
-
-    connection = sqlite3.connect(
-        database_path.resolve().as_uri() + "?mode=ro",
-        uri=True
-    )
 
     cursor = connection.cursor()
 
@@ -35,23 +34,27 @@ def test_database():
     all_passed = True
 
     try:
-        print("RETAIL MANAGEMENT SYSTEM - DATABASE TEST")
-        # Test 1: Check database integrity
-        cursor.execute("PRAGMA integrity_check")
-        integrity = cursor.fetchall()
+        # Prevent database modifications during testing
+        cursor.execute("SET TRANSACTION READ ONLY")
 
-        if integrity == [("ok",)]:
-            print("\nPASS: Database integrity")
+        print("RETAIL MANAGEMENT SYSTEM - DATABASE TEST")
+
+        # Test 1: Check database connection
+        cursor.execute("SELECT 1")
+        connection_result = cursor.fetchone()
+
+        if connection_result == (1,):
+            print("\nPASS: Database connection")
         else:
-            print("\nFAIL: Database integrity")
-            print(integrity)
+            print("\nFAIL: Database connection")
             all_passed = False
 
         # Test 2: Check all database tables
         cursor.execute("""
-            SELECT name
-            FROM sqlite_master
-            WHERE type = 'table'
+            SELECT table_name
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+            AND table_type = 'BASE TABLE'
         """)
 
         existing_tables = {
@@ -77,21 +80,72 @@ def test_database():
         print("-" * 60)
 
         for table in expected_tables:
-            cursor.execute(f"SELECT COUNT(*) FROM {table}")
+
+            cursor.execute(
+                sql.SQL("SELECT COUNT(*) FROM {}").format(
+                    sql.Identifier("public", table)
+                )
+            )
+
             count = cursor.fetchone()[0]
 
             print(f"{table:<25} {count:>10}")
 
         # Test 4: Check foreign key relationships
-        cursor.execute("PRAGMA foreign_key_check")
-        foreign_key_errors = cursor.fetchall()
+        foreign_key_checks = [
 
-        if not foreign_key_errors:
-            print("\nPASS: Foreign key relationships")
-        else:
-            print("\nFAIL: Foreign key relationships")
-            print(foreign_key_errors)
-            all_passed = False
+            (
+                "Employee sales goals",
+                """
+                SELECT COUNT(*)
+                FROM public.employee_sales_goals AS goals
+                LEFT JOIN public.employees AS employees
+                    ON goals.employee_id = employees.employee_id
+                WHERE employees.employee_id IS NULL
+                """
+            ),
+
+            (
+                "Transactions",
+                """
+                SELECT COUNT(*)
+                FROM public.transactions AS transactions
+                LEFT JOIN public.employees AS employees
+                    ON transactions.employee_id = employees.employee_id
+                WHERE employees.employee_id IS NULL
+                """
+            ),
+
+            (
+                "Transaction items",
+                """
+                SELECT COUNT(*)
+                FROM public.transaction_items AS items
+                LEFT JOIN public.transactions AS transactions
+                    ON items.transaction_id = transactions.transaction_id
+                WHERE transactions.transaction_id IS NULL
+                """
+            )
+        ]
+
+        print("\nFOREIGN KEY RELATIONSHIPS")
+        print("-" * 60)
+
+        for name, query in foreign_key_checks:
+
+            cursor.execute(query)
+
+            foreign_key_errors = cursor.fetchone()[0]
+
+            if foreign_key_errors == 0:
+                print(f"PASS: {name}")
+            else:
+                print(
+                    f"FAIL: {name} contains "
+                    f"{foreign_key_errors} invalid records"
+                )
+
+                all_passed = False
 
         # Test 5: Test all loading functions
         print("\nLOADING FUNCTIONS")
@@ -105,6 +159,7 @@ def test_database():
         ]
 
         for name, function, expected_type in loading_functions:
+
             try:
                 data = function()
 
@@ -118,16 +173,16 @@ def test_database():
                 print(f"FAIL: {name}: {error}")
                 all_passed = False
 
-
         if all_passed:
-            print("ALL DATABASE CHECKS PASSED!")
+            print("\nALL DATABASE CHECKS PASSED!")
         else:
-            print("SOME DATABASE CHECKS FAILED!")
+            print("\nSOME DATABASE CHECKS FAILED!")
 
-    except sqlite3.Error as error:
+    except psycopg.Error as error:
         print(f"Database testing error: {error}")
 
     finally:
+        cursor.close()
         connection.close()
 
 

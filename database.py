@@ -1,62 +1,80 @@
-import sqlite3
+import os
+import psycopg
+from psycopg.rows import dict_row
+from dotenv import load_dotenv
 
+# Load environment variables from the local .env file
+load_dotenv()
+
+# Connect to the PostgreSQL database
+def get_connection():
+    return psycopg.connect(
+        os.environ["DATABASE_URL"],
+        connect_timeout=15,
+        sslmode="require"
+    )
 
 
 def initialize_database():
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS employees(
-        employee_id TEXT PRIMARY KEY NOT NULL,
-        name TEXT NOT NULL
-    )
-    """)
+    try:
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS employees (
+                employee_id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL
+            )
+        """)
 
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS employee_sales_goals (
-            employee_id TEXT NOT NULL,
-            date TEXT NOT NULL,
-            sales_goal REAL NOT NULL CHECK (sales_goal > 0),
-            PRIMARY KEY (employee_id, date),
-            FOREIGN KEY (employee_id)
-            REFERENCES employees(employee_id)
-        )
-    """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS employee_sales_goals (
+                employee_id TEXT NOT NULL,
+                date TEXT NOT NULL,
+                sales_goal DOUBLE PRECISION NOT NULL
+                    CHECK (sales_goal > 0),
+                PRIMARY KEY (employee_id, date),
+                FOREIGN KEY (employee_id)
+                REFERENCES employees(employee_id)
+            )
+        """)
 
-    # table for transaction
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS transactions (
-            transaction_id TEXT PRIMARY KEY NOT NULL,
-            employee_id TEXT NOT NULL,
-            date TEXT NOT NULL,
-            time TEXT NOT NULL,
-            total_items INTEGER NOT NULL,
-            subtotal REAL NOT NULL,
-            discount REAL NOT NULL,
-            net_sales REAL NOT NULL,
-            tax REAL NOT NULL,
-            final_amount REAL NOT NULL,
-            FOREIGN KEY (employee_id)
-            REFERENCES employees(employee_id)
-        )
-    """)
+        # Table for transactions
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS transactions (
+                transaction_id TEXT PRIMARY KEY NOT NULL,
+                employee_id TEXT NOT NULL,
+                date TEXT NOT NULL,
+                time TEXT NOT NULL,
+                total_items INTEGER NOT NULL,
+                subtotal DOUBLE PRECISION NOT NULL,
+                discount DOUBLE PRECISION NOT NULL,
+                net_sales DOUBLE PRECISION NOT NULL,
+                tax DOUBLE PRECISION NOT NULL,
+                final_amount DOUBLE PRECISION NOT NULL,
+                transaction_order BIGINT
+                    GENERATED ALWAYS AS IDENTITY,
+                FOREIGN KEY (employee_id)
+                REFERENCES employees(employee_id)
+            )
+        """)
 
-    #table for products
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS transaction_items (
-            item_id INTEGER PRIMARY KEY AUTOINCREMENT,
-            transaction_id TEXT NOT NULL,
-            name TEXT NOT NULL,
-            unit_price REAL NOT NULL,
-            quantity INTEGER NOT NULL,
-            FOREIGN KEY (transaction_id)
-            REFERENCES transactions(transaction_id)
-        )
-    """)
+        # Table for products
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS transaction_items (
+                item_id BIGINT GENERATED ALWAYS AS IDENTITY
+                    PRIMARY KEY,
+                transaction_id TEXT NOT NULL,
+                name TEXT NOT NULL,
+                unit_price DOUBLE PRECISION NOT NULL,
+                quantity INTEGER NOT NULL,
+                FOREIGN KEY (transaction_id)
+                REFERENCES transactions(transaction_id)
+            )
+        """)
 
-    #traffic table
-    cursor.execute("""
+        # Traffic table
+        cursor.execute("""
             CREATE TABLE IF NOT EXISTS customer_traffic (
                 date TEXT NOT NULL,
                 hour TEXT NOT NULL,
@@ -65,45 +83,56 @@ def initialize_database():
             )
         """)
 
-    #stores daily sales goal
-    cursor.execute("""
+        # Store's daily sales goal
+        cursor.execute("""
             CREATE TABLE IF NOT EXISTS store_sales_goals (
                 date TEXT PRIMARY KEY NOT NULL,
-                sales_goal REAL NOT NULL CHECK (sales_goal > 0)
+                sales_goal DOUBLE PRECISION NOT NULL
+                    CHECK (sales_goal > 0)
             )
         """)
-    connection.commit()
-    connection.close()
 
+        connection.commit()
+
+    except psycopg.Error:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
 
 
 def save_employee(employee_id, name):
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
     cursor = connection.cursor()
 
     try:
         cursor.execute("""
-        INSERT INTO employees (employee_id, name)
-        values (?, ?)
-        """, (employee_id , name))
+            INSERT INTO employees (employee_id, name)
+            VALUES (%s, %s)
+        """, (employee_id, name))
 
         connection.commit()
         return True
 
-
-    except sqlite3.IntegrityError:
+    except psycopg.IntegrityError:
         connection.rollback()
         return False
 
     finally:
         connection.close()
 
+
 def load_employees():
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
     cursor = connection.cursor()
 
     try:
-        cursor.execute("SELECT employee_id, name FROM employees")
+        cursor.execute("""
+            SELECT employee_id, name
+            FROM employees
+        """)
+
         records = cursor.fetchall()
 
         employees = {}
@@ -120,6 +149,7 @@ def load_employees():
         """)
 
         for employee_id, date, sales_goal in cursor.fetchall():
+
             if employee_id in employees:
                 employees[employee_id]["sales_goals"][date] = sales_goal
 
@@ -128,16 +158,16 @@ def load_employees():
     finally:
         connection.close()
 
+
 def save_employee_sales_goal(employee_id, date, sales_goal):
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
-        connection.execute("PRAGMA foreign_keys = ON")
-
         connection.execute("""
-            INSERT INTO employee_sales_goals
-                (employee_id, date, sales_goal)
-            VALUES (?, ?, ?)
+            INSERT INTO employee_sales_goals (
+                employee_id, date, sales_goal
+            )
+            VALUES (%s, %s, %s)
             ON CONFLICT(employee_id, date)
             DO UPDATE SET sales_goal = excluded.sales_goal
         """, (employee_id, date, sales_goal))
@@ -145,18 +175,19 @@ def save_employee_sales_goal(employee_id, date, sales_goal):
         connection.commit()
         return True
 
-    except sqlite3.Error as error:
+    except psycopg.Error as error:
         connection.rollback()
         print(f"Database error: {error}")
         return False
 
     finally:
         connection.close()
+
+
 def save_transaction(transaction):
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
-        connection.execute("PRAGMA foreign_keys = ON")
         cursor = connection.cursor()
 
         cursor.execute("""
@@ -172,7 +203,7 @@ def save_transaction(transaction):
                 tax,
                 final_amount
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         """, (
             transaction["transaction_id"],
             transaction["employee_id"],
@@ -194,7 +225,7 @@ def save_transaction(transaction):
                     unit_price,
                     quantity
                 )
-                VALUES (?, ?, ?, ?)
+                VALUES (%s, %s, %s, %s)
             """, (
                 transaction["transaction_id"],
                 product["name"],
@@ -205,7 +236,7 @@ def save_transaction(transaction):
         connection.commit()
         return True
 
-    except sqlite3.Error as error:
+    except psycopg.Error as error:
         connection.rollback()
         print(f"Database error: {error}")
         return False
@@ -213,17 +244,28 @@ def save_transaction(transaction):
     finally:
         connection.close()
 
+
 def load_transactions():
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
-        connection.row_factory = sqlite3.Row #access information using column names and easily convert each row into a dictionary.
-        cursor = connection.cursor()
+        # Access information using column names
+        cursor = connection.cursor(row_factory=dict_row)
 
         cursor.execute("""
-            SELECT *
+            SELECT
+                transaction_id,
+                employee_id,
+                date,
+                time,
+                total_items,
+                subtotal,
+                discount,
+                net_sales,
+                tax,
+                final_amount
             FROM transactions
-            ORDER BY rowid
+            ORDER BY transaction_order
         """)
 
         records = cursor.fetchall()
@@ -235,7 +277,7 @@ def load_transactions():
             cursor.execute("""
                 SELECT name, unit_price, quantity
                 FROM transaction_items
-                WHERE transaction_id = ?
+                WHERE transaction_id = %s
                 ORDER BY item_id
             """, (transaction["transaction_id"],))
 
@@ -255,14 +297,14 @@ def load_transactions():
 
 
 def save_customer_traffic(date, hour, traffic):
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
         connection.execute("""
             INSERT INTO customer_traffic (
                 date, hour, traffic
             )
-            VALUES (?, ?, ?)
+            VALUES (%s, %s, %s)
             ON CONFLICT(date, hour)
             DO UPDATE SET traffic = excluded.traffic
         """, (date, hour, traffic))
@@ -270,7 +312,7 @@ def save_customer_traffic(date, hour, traffic):
         connection.commit()
         return True
 
-    except sqlite3.Error as error:
+    except psycopg.Error as error:
         connection.rollback()
         print(f"Database error: {error}")
         return False
@@ -278,8 +320,9 @@ def save_customer_traffic(date, hour, traffic):
     finally:
         connection.close()
 
+
 def load_customer_traffic():
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
         cursor = connection.cursor()
@@ -307,14 +350,14 @@ def load_customer_traffic():
 
 
 def save_store_sales_goal(date, sales_goal):
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
         connection.execute("""
             INSERT INTO store_sales_goals (
                 date, sales_goal
             )
-            VALUES (?, ?)
+            VALUES (%s, %s)
             ON CONFLICT(date)
             DO UPDATE SET sales_goal = excluded.sales_goal
         """, (date, sales_goal))
@@ -322,7 +365,7 @@ def save_store_sales_goal(date, sales_goal):
         connection.commit()
         return True
 
-    except sqlite3.Error as error:
+    except psycopg.Error as error:
         connection.rollback()
         print(f"Database error: {error}")
         return False
@@ -332,7 +375,7 @@ def save_store_sales_goal(date, sales_goal):
 
 
 def load_store_sales_goals():
-    connection = sqlite3.connect("retail_management.db")
+    connection = get_connection()
 
     try:
         cursor = connection.cursor()
@@ -353,13 +396,3 @@ def load_store_sales_goals():
 
     finally:
         connection.close()
-
-
-
-
-
-
-
-
-
-
