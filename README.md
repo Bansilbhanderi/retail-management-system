@@ -5,7 +5,9 @@ designed to help retail managers monitor sales, manage transactions,
 track employee performance, and improve operational efficiency
 and store performance.
 
-Built by using Python, FastAPI, Streamlit, and SQLite.
+Built using Python, FastAPI, Streamlit, and PostgreSQL,
+with cloud deployment through Render, Supabase, and
+Streamlit Community Cloud.
 
 ## Project Overview
 
@@ -40,9 +42,14 @@ Explore the Retail Management System through the deployed web application.
 ### Hosting and Demo Limitations
 
 - The application is deployed using free cloud hosting services.
+- The frontend is hosted on Streamlit Community Cloud.
+- The backend is hosted on Render.
+- The PostgreSQL database is hosted on Supabase.
+- Database records persist across backend restarts and redeployments.
 - The backend may take a minute or longer to start after inactivity.
-- Cloud database records may reset when the backend restarts due to temporary filesystem storage.
-- The local SQLite database provides persistent storage.
+- Cloud services are subject to free-tier resource and availability limits.
+- The public demo does not currently implement user authentication.
+- Demo records may be viewed or modified by other users.
 - Please use fictional employee, customer, and transaction data only.
 
 
@@ -122,13 +129,18 @@ rather than an external large language model.
 | Python | Core programming language |
 | FastAPI | REST API development |
 | Streamlit | Interactive frontend |
-| SQLite | Persistent database |
+| PostgreSQL | Persistent relational database |
+| Supabase | Cloud database hosting |
+| Psycopg | Python-to-PostgreSQL communication |
+| Python-dotenv | Environment variable configuration |
 | Pydantic | API data validation |
 | Pandas | Data processing and reporting |
 | Requests | Frontend-to-backend communication |
 | Uvicorn | ASGI application server |
 | HTML and CSS | User interface styling |
 | TOML | Application theme configuration |
+| Render | Backend cloud hosting |
+| Streamlit Community Cloud | Frontend cloud hosting |
 | Git | Version control |
 | GitHub | Source code hosting |
 | PyCharm | Development environment |
@@ -137,11 +149,11 @@ rather than an external large language model.
 
 ```mermaid
 flowchart TD
-    A[User] --> B[Streamlit Frontend]
-    B <-->|HTTP and JSON| C[FastAPI Backend]
+    A[User] --> B[Streamlit Frontend - Streamlit Cloud]
+    B <-->|HTTP and JSON| C[FastAPI Backend - Render]
     C --> D[Business Logic]
-    C --> E[Database Layer]
-    E <--> F[(SQLite Database)]
+    C --> E[Database Layer - Psycopg]
+    E <-->|SQL| F[(PostgreSQL - Supabase)]
     D --> C
 ```
 
@@ -165,8 +177,18 @@ and business recommendations.
 
 ### Database Layer
 
-SQLite provides persistent storage for employees, transactions,
-customer traffic, and sales goals.
+PostgreSQL provides persistent relational storage for employees,
+transactions, customer traffic, and sales goals.
+
+The database is hosted on Supabase and accessed through Psycopg,
+allowing the local and deployed applications to connect to the
+same centralized database when configured with the same connection URL.
+
+Database credentials are managed securely through environment
+variables rather than being hardcoded into the source code.
+
+The cloud database preserves records across backend restarts
+and redeployments.
 
 ## Database Design
 
@@ -263,7 +285,7 @@ misleading business performance calculations.
 |---|---|
 | frontend.py | Streamlit user interface |
 | api.py | FastAPI endpoints and request validation |
-| database.py | SQLite database operations |
+| database.py | PostgreSQL database operations and connection management |
 | main.py | Business logic and CLI application |
 | style.css | Custom application styling |
 | config.toml | Streamlit theme configuration |
@@ -278,7 +300,9 @@ misleading business performance calculations.
 
 - Python 3.13
 - Git
-- Internet connection for dependency installation
+- A PostgreSQL database hosted on Supabase
+- A valid PostgreSQL connection string
+- Internet connection for dependency installation and database access
 
 ### 1. Clone the Repository
 
@@ -311,7 +335,33 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-### 4. Start the FastAPI Backend
+### 4. Configure the PostgreSQL Database
+
+Create a PostgreSQL database using Supabase.
+
+Obtain the PostgreSQL session pooler connection string from
+the Supabase project dashboard.
+
+Create a `.env` file in the root directory of the project.
+
+Add the following environment variable:
+
+```env
+DATABASE_URL=postgresql://USERNAME:PASSWORD@HOST:5432/postgres
+```
+
+Replace the placeholders with your own database connection details.
+URL-encode special characters in the database password when necessary.
+
+The application loads the connection string using Python-dotenv.
+
+The `.env` file is excluded from version control through `.gitignore`.
+Never commit database credentials or share them publicly.
+
+For cloud deployment, configure `DATABASE_URL` in the Render
+environment variables instead of uploading the `.env` file.
+
+### 5. Start the FastAPI Backend
 
 Open the first terminal:
 
@@ -327,7 +377,7 @@ Swagger API documentation:
 
 http://127.0.0.1:3125/docs
 
-### 5. Start the Streamlit Frontend
+### 6. Start the Streamlit Frontend
 
 Open a second terminal and activate the same virtual environment.
 
@@ -341,7 +391,11 @@ http://localhost:8501
 
 Both servers must remain running while using the application.
 
-The SQLite database is initialized automatically when the backend starts.
+The PostgreSQL database tables are initialized automatically
+when the backend starts.
+
+Existing database records are preserved across application
+restarts and redeployments.
 
 ## Application Screenshots
 
@@ -432,6 +486,36 @@ retail performance calculations, and customer traffic tracking.
 API endpoints and frontend modules were manually exercised during
 development using Swagger UI and the Streamlit application.
 
+### Database Testing
+
+- PostgreSQL connection verification
+- Database table initialization
+- Employee registration and duplicate prevention
+- Employee sales goal creation and updates
+- Transaction and transaction item storage
+- Customer traffic recording and updates
+- Store sales goal management
+- Foreign key relationship verification
+
+### Application Testing
+
+- REST API endpoint testing
+- Input validation and error handling
+- All seven frontend modules
+- Retail performance metric calculations
+- Local and cloud application integration
+
+### Cloud Deployment Testing
+
+- Render backend deployment verification
+- Supabase PostgreSQL connectivity
+- Streamlit frontend integration
+- Database record retrieval and storage
+- Data persistence verification after backend restart
+
+Existing database records were successfully retrieved after
+restarting the deployed backend.
+
 
 
 ## Future Improvements
@@ -439,12 +523,10 @@ development using Swagger UI and the Streamlit application.
 - User authentication and role-based access control
 - Product inventory management
 - Barcode scanning integration
-- Multi store management
-- Cloud database integration
-- Automated testing and CI/CD pipelines
+- Database query optimization and connection pooling
 - Advanced business forecasting
-- Machine learning based sales predictions
-- Mobile friendly interface improvements
+- Machine learning-based sales predictions
+- Mobile-friendly interface improvements
 
 ## Skills Demonstrated
 
